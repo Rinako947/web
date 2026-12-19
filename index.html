@@ -2,71 +2,11 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#111720">
-<meta name="color-scheme" content="dark">
-<meta name="description" content="东风的灰尘 · 导览。沿着一道几何轨道，进入明代致远的私人空间。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="0; url=tour/">
 <title>导览 · 东风的灰尘</title>
-<link rel="preload" as="image" href="tour/assets/character.png">
-<link rel="stylesheet" href="tour/css/tour.css">
-<script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
-<div class="scene" id="scene">
-  <div class="background-plane" id="background-plane" aria-hidden="true">
-    <canvas class="layer layer--back" id="particles-back"></canvas>
-    <canvas class="layer layer--front" id="particles-front"></canvas>
-    <svg class="geometry" id="geometry" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
-      <line id="geometry-line" x1="280" y1="690" x2="1160" y2="210"/>
-      <circle cx="280" cy="690" r="2"/>
-      <circle cx="1160" cy="210" r="1.5"/>
-      <circle cx="1010" cy="690" r="1.5"/>
-    </svg>
-    <div class="backdrop-title">straight into light</div>
-  </div>
-
-  <div class="world" id="world">
-    <div class="orbit-plane" id="orbit-plane">
-      <svg class="nav__line" id="spiral" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <circle class="orbit__inner" id="spiral-inner" cx="720" cy="450" r="356.3"/>
-        <g id="orbit-rotator">
-          <circle class="orbit__outer" id="spiral-path" cx="720" cy="450" r="379.1" pathLength="100"/>
-          <g class="orbit__ticks" id="orbit-ticks"></g>
-        </g>
-      </svg>
-    </div>
-    <div class="actor-plane" id="actor-plane">
-      <figure class="actor" id="actor" aria-label="银发少女与紫色玩偶猫">
-        <img class="actor__img" src="tour/assets/character.png" alt="银发少女抱着紫色玩偶猫，戴着缀有蓝色玫瑰的黑色礼帽" draggable="false">
-      </figure>
-    </div>
-  </div>
-
-  <nav class="nav" id="nav" aria-label="导览索引">
-    <a class="nav__link is-left" href="secondary.html#about"><i class="nav__tick"></i><i class="nav__leader"></i><span class="nav__num">01</span><span class="nav__zh">关于</span></a>
-    <a class="nav__link" href="secondary.html#life"><i class="nav__tick"></i><i class="nav__leader"></i><span class="nav__num">02</span><span class="nav__zh">生活</span></a>
-    <a class="nav__link" href="secondary.html#gallery"><i class="nav__tick"></i><i class="nav__leader"></i><span class="nav__num">03</span><span class="nav__zh">截图</span></a>
-    <a class="nav__link" href="secondary.html#contact"><i class="nav__tick"></i><i class="nav__leader"></i><span class="nav__num">04</span><span class="nav__zh">联系</span></a>
-    <a class="nav__link is-left" href="https://www.bilibili.com/video/BV1fy4y1L7Rq/" target="_blank" rel="noopener"><i class="nav__tick"></i><i class="nav__leader"></i><span class="nav__num">05</span><span class="nav__zh">分支</span></a>
-  </nav>
-
-  <footer class="hud hud--bottom">
-    <span class="hint">拖动 · 悬停 · ↑↓</span>
-    <button class="replay" id="replay" type="button" aria-label="重播开场"><i aria-hidden="true"></i></button>
-  </footer>
-  <div class="crop" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-</div>
-
-<div class="intro" id="intro" aria-hidden="true">
-  <canvas class="intro__canvas" id="intro-canvas"></canvas>
-</div>
-<button class="skip" id="skip" type="button">跳过开场</button>
-<noscript><p class="fallback">请开启 JavaScript 查看导览；直接进入 <a href="secondary.html">东风的灰尘</a>。</p></noscript>
-
-<script src="tour/js/config.js" defer></script>
-<script src="tour/js/core.js" defer></script>
-<script src="tour/js/actor.js" defer></script>
-<script src="tour/js/intro.js" defer></script>
-<script src="tour/js/main.js" defer></script>
+<p><a href="tour/">进入导览 · 东风的灰尘</a></p>
 </body>
 </html>

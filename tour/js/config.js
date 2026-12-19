@@ -12,55 +12,35 @@
       mauve:  '#70717c',
       mist:   '#b5b8c0',
       steel:  '#3a424e',
-      lilac:  '#a794d8',
+      lilac:  '#bab4f3',
+      moon:   '#9994cd',
       paper:  '#ececf0',
-      night:  '#0d1119'   /* 第二屏的冷深灰底色 */
+      night:  '#131421',
+      day:    '#f8f7fb',
+      slate:  '#1c2133',
+      violet: '#6e67b8'
     },
 
     /* ---------- 时间轴：开场四幕（点 → 线 → 面 → 环），环成之后人物出现 ---------- */
     intro: {
-      bg:     ['ink', 'indigo', 'mauve', 'mist', 'mist'], /* 环成形时停在浅灰，收尾再渐隐到第二屏暗色 */
-      fg:     [1, 1, 1, 0.16],             /* 最后一幕先用墨线；交接到暗色舞台时转为纸白 */
-      times:  [0, 0.95, 1.9, 2.85],        /* 第 i 幕成形的时刻（秒）；最后一幕是环 */
-      trans:  0.7,                         /* 每次换幕的扫掠时长 */
-      band:   0.32,                        /* 扫掠带宽：带内新旧两态并存（前后元素融合） */
-      sweeps: [-0.06, 0.5, -1.1],          /* 每次换幕的扫掠方向（弧度，0 = 从左往右） */
-      ease:   0.55,                        /* 半线性缓动：0 = 匀速，1 = 纯缓入缓出 */
-      end:    3.20,                        /* 0.35s 内让浅灰背景透明化，主弧扩至第二屏轨道 */
+      bg:     ['ink', 'indigo', 'mauve', 'mist'],
+      times:  [0, 0.95, 1.9, 3.14],
+      trans:  [0.7, 0.7, 1.04],
+      sweeps: [-0.06, 0.5, -1.1],
+      gap:    { at: -46, width: 34 },
+      end:    4.12,
 
-      ring:   { x: 0.5, y: 0.5, d: 0.84 },    /* main.js 会按最终轨道直径同步此值 */
-      gap:    { at: -50, width: 56 },          /* 主弧与第二屏外圈共用同一缺口 */
-
-      /* 第二屏错峰：人物直接淡入，轨道、四角文字、导航随后接管 */
+      /* 以环成形为零点（秒），标题与环的最后一段运动重叠。 */
       reveal: {
-        outline: 0.28,   /* 主弧交接末尾先显示纯轮廓 */
-        delay:   0.38,   /* 0.10s 后人物本体才开始淡入 */
-        fade:    0.20,
-        spread:  0.20,   /* 轮廓外扩淡出时长 */
-        camera:  0.26,   /* 轻微推近后稳定 */
-        shift:   6,
-        scale:   0.992,
-        rail:    0.62,
-        hud:     0.74,
-        nav:     0.82,
-        stagger: 50
+        title: -0.36, delay: 0.05, fade: 0.74,
+        nav: 0.12, stagger: 0.075, hud: 0.46
       }
     },
 
     /* ---------- 镜头：第二屏固定居中，拖动只提供轻量视点变化 ---------- */
     camera: {
-      mid:   { scale: 0.97, ax: 0.50, ay: 0.50 },
-      close: { scale: 1, ax: 0.50, ay: 0.50 },
-      ease:  0.45,
       drag:  { maxX: 0.025, maxY: 0.02 },
-      parallax: { back: 0.25, front: 0.6 },
-      layers: { back: 1.6, orbit: 3, actor: 4.5, nav: 6 } /* 四层独立鼠标视差的最大像素位移 */
-    },
-
-    /* ---------- 最终构图：桌面明显放大靠左；窄屏保留左侧视觉重心 ---------- */
-    composition: {
-      x: 0.39, y: 0.50,
-      narrowX: 0.43, narrowY: 0.47
+      layers: { orbit: 3, actor: 7 }
     },
 
     /* ---------- rig：角色的网格形变 ----------
@@ -115,26 +95,10 @@
 
     /* ---------- 导览项 ---------- */
     tour: [
-      { num: '01', zh: '关于', href: 'secondary.html#about' },
-      { num: '02', zh: '生活', href: 'secondary.html#life' },
-      { num: '03', zh: '截图', href: 'secondary.html#gallery' },
-      { num: '04', zh: '联系', href: 'secondary.html#contact' },
-      { num: '05', zh: '分支', href: 'https://www.bilibili.com/video/BV1fy4y1L7Rq/', external: true }
-    ],
-
-    /* ---------- 第二屏轨道：半径相对立绘方框，五个节点固定在外轮廓之外 ---------- */
-    orbit: {
-      radius: 0.49,
-      inner: 0.94,
-      slots: [-150, -48, 0, 42, 150],
-      speed: 0.35,       /* 极慢匀速旋转（度 / 秒） */
-      hoverSpeed: 0.045  /* 悬停 / 聚焦时平滑减速，而不是跳变 */
-    },
-
-    /* ---------- 极少量低亮尘点 ---------- */
-    particles: {
-      back:  { n: 58, r: [0.5, 1.3], alpha: [0.10, 0.38], speed: [0, 0.0006] },
-      front: { n: 4,  r: [2, 4],     alpha: [0.05, 0.13], speed: [0, 0.0008] }
-    }
+      { zh: '关于', href: '../secondary.html#about' },
+      { zh: '截图', href: '../secondary.html#gallery' },
+      { zh: '联系', href: '../secondary.html#contact' },
+      { zh: '分支', href: 'https://www.bilibili.com/video/BV1fy4y1L7Rq/', external: true }
+    ]
   };
 })(window);

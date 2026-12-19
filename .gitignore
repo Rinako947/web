@@ -1,0 +1,4 @@
+# Local-only review / tool artifacts
+.tmp/
+.workbuddy/
+backup/

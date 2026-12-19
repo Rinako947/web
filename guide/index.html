@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>东风的灰尘 · 明代致远</title>
+  <style>
+    :root { --ink: #132d65; --paper: #faf6eb; --red: #e64527; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); }
+    main {
+      --edge: 6.25vw;
+      position: relative; isolation: isolate; min-height: 320px;
+      height: 100vh; height: 100svh;
+      font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    }
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+    header, .signature, nav, a { display: flex; align-items: center; }
+    header { margin: 0 var(--edge); padding-top: 4.4vh; justify-content: space-between; }
+    .signature { gap: 12px; letter-spacing: .13em; font-weight: 600; font-size: 16px; }
+    .signature svg { width: 45px; height: 36px; fill: currentColor; }
+    nav { gap: clamp(26px, 4vw, 88px); }
+    a {
+      gap: .65em; min-height: 44px; color: inherit; text-decoration: none;
+      font-size: 16px; letter-spacing: .12em; font-weight: 500;
+    }
+    a svg { width: .84em; height: .84em; fill: none; stroke: currentColor; stroke-width: 1.5; transition: transform .2s; }
+    a:hover, a:focus-visible { color: #bb3216; }
+    a:hover svg, a:focus-visible svg { transform: translate(2px,-2px); }
+    a:focus-visible { outline: 2px solid; outline-offset: 4px; }
+    hgroup { position: absolute; left: 8.5%; top: 29%; margin: 0; }
+    h1 {
+      font: 900 min(9.15vw, 17vh)/1.15 'Source Han Serif SC', 'Noto Serif SC', 'Songti SC', STSong, SimSun, serif;
+      letter-spacing: -.02em; margin: 0 0 0 -.045em;
+    }
+    p {
+      display: flex; align-items: center; gap: .85em; margin: 1.1em 0 0 .1em;
+      font: italic clamp(18px, 2vw, 35px)/1.1 Georgia, 'Times New Roman', serif;
+    }
+    p::before { content: ''; width: 2.4em; height: 2px; background: var(--red); }
+    @media (max-aspect-ratio: 1/1) {
+      header { padding-top: 3vh; }
+      hgroup { top: 20%; left: var(--edge); }
+      h1 { font-size: 15.8vw; }
+      p { font-size: clamp(18px, 3.9vw, 29px); }
+    }
+    @media (max-width: 600px) {
+      .signature { font-size: 13px; gap: 6px; letter-spacing: .05em; }
+      .signature svg { width: 32px; }
+      nav { gap: 4vw; }
+      a { font-size: 14px; gap: .25em; letter-spacing: .04em; }
+    }
+    @media (max-width: 370px) { a svg { display: none; } }
+    @media (max-aspect-ratio: 1/1) and (min-aspect-ratio: 4/5) {
+      hgroup { top: 17%; }
+      h1 { font-size: 14vw; }
+      p { margin-top: .75em; font-size: 3.5vw; }
+    }
+    @media (max-height: 500px) and (orientation: landscape) {
+      header { padding-top: 1vh; }
+      hgroup { top: 27%; }
+      p { font-size: 15px; margin-top: .65em; }
+    }
+    @media (prefers-reduced-motion: reduce) { a svg { transition: none; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="signature">
+        <svg aria-hidden="true" viewBox="0 0 54 40">
+          <circle cx="41" cy="9" r="6" fill="var(--red)"/>
+          <path d="M1 14Q13 10 27 16Q19 7 4 2Q22 2 35 16Q41 15 43 18L52 19L42 21Q35 29 24 29L6 39L17 28L0 31L18 23Q13 18 1 14Z"/>
+        </svg>
+        明代致远
+      </div>
+      <nav aria-label="站内导览">
+        <a href="../secondary.html#about">关于<svg aria-hidden="true" viewBox="0 0 16 16"><path id="arrow" d="M2 14 14 2M3 2h11v11"/></svg></a>
+        <a href="../secondary.html#life">生活<svg aria-hidden="true" viewBox="0 0 16 16"><use href="#arrow"/></svg></a>
+        <a href="../secondary.html#gallery">截图<svg aria-hidden="true" viewBox="0 0 16 16"><use href="#arrow"/></svg></a>
+      </nav>
+    </header>
+    <hgroup>
+      <h1>东风的灰尘</h1>
+      <p lang="en">Dust of the East Wind</p>
+    </hgroup>
+    <canvas aria-hidden="true"></canvas>
+  </main>
+  <script>
+    // Draw the print at the window's aspect ratio. A fixed seed keeps the grass still on resize.
+    const canvas = document.querySelector('canvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const ink = '#102d70', red = '#f04a29';
+    function paint() {
+      const width = canvas.clientWidth, height = canvas.clientHeight;
+      const ratio = Math.min(devicePixelRatio || 1, 2, 3200 / Math.max(width, height));
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      const H = 900, W = H * width / height, narrow = W <= H;
+      ctx.scale(canvas.width / W, canvas.height / H);
+      let seed = 9407;
+      const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+      const path = (d, color) => { ctx.fillStyle = color; ctx.fill(new Path2D(d)); };
+      const disc = (x, y, r, color) => {
+        ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill();
+      };
+      ctx.fillStyle = '#faf6eb'; ctx.fillRect(0, 0, W, H);
+      const sunX = W * (narrow ? .71 : .785), sunY = narrow ? 451 : 310;
+      const radius = Math.min(W * (narrow ? .19 : .11), narrow ? 83 : 155);
+      disc(sunX, sunY, radius, red);
+
+      // Thin ribbons of air cut into the vermilion plate.
+      ctx.save(); ctx.translate(sunX, sunY); ctx.scale(radius / 160, radius / 160);
+      path('M-240 57Q-77 47 39 49L-116 56L-47 56L-246 63Z M25 85Q160 73 245 75L113 83L183 81L198 84Z M-190 70L-36 64L-131 70Z', '#faf6eb');
+      ctx.restore();
+      const birds = narrow ? [[.11,455,.63,-.22],[.21,431,.95,.1],[.33,466,.48,.23]] :
+        [[.47,247,.72,-.16],[.53,213,1.18,.23],[.588,252,.56,-.24],[.61,222,.35,.15]];
+      for (const [x, y, scale, angle] of birds) {
+        ctx.save(); ctx.translate(x * W, y); ctx.rotate(angle); ctx.scale(scale, scale);
+        path('M-23 -8Q-8 -8 1 1Q8 -9 23 -10Q9 -6 3 4L-2 6L-1 3Q-8 -4 -23 -8Z', ink);
+        ctx.restore();
+      }
+
+      // Each ridge is a curve with finer, irregular contours laid over it.
+      function ridge(profile, color, roughness, grass = 0) {
+        const edge = x => profile(x / W) + roughness * (Math.sin(x / 21) + .45 * Math.sin(x / 8) + .2 * Math.sin(x / 3.3) + .2 * rand());
+        ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(-2, H);
+        for (let x = -2; x < W + 2; x += 1) ctx.lineTo(x, edge(x));
+        ctx.lineTo(W + 2, H); ctx.fill();
+        if (!grass) return;
+        ctx.beginPath();
+        for (let x = 0; x < W + 70; x += .3 + rand() * 1.6) {
+          const y = edge(x) + 3 + rand() * 5;
+          const h = grass * (.2 + rand() ** 3) * (.8 + .3 * Math.sin(x / 39));
+          const bend = h * (.55 + rand() * 1.55);
+          ctx.moveTo(x, y); ctx.quadraticCurveTo(x - bend * .3, y - h * .8, x - bend, y - h);
+          ctx.lineTo(x + 1 + h * .09, y);
+        }
+        ctx.fill();
+      }
+      const low = narrow ? 56 : 0;
+      ridge(t => low + 573 - 30 * Math.cos(t * 12) + 12 * Math.sin(t * 34) - 74 * t, '#c5d4e4', 3);
+      ridge(t => low + 607 + 42 * Math.sin(t * 9 - 1.6) + 14 * Math.sin(t * 22) - 60 * t, '#8aaad4', 2.1);
+      ridge(t => low + 648 + 33 * Math.sin(t * 8 - 2) - 96 * t, '#4a79c2', 1.2);
+      ridge(t => low + 711 - 83 * Math.cos(t * 5.9 - .3) - 54 * t, '#2659b2', 1, 7);
+      const crest = t => low + 691 + 103 * Math.cos(t * 4.8 - .67) - 52 * t;
+      ridge(crest, '#143e97', .6, 13);
+
+      // A lone walker facing the wind, with the scarf trailing to the west.
+      ctx.save(); ctx.translate(W * .745, crest(.745) - 1);
+      const k = narrow ? .73 : 1;
+      ctx.scale(k, k);
+      path('M-7 -31L0 -31L-5 -1L-15 1L-14 -3L-11 -4ZM0 -29L7 -30L11 -4L16 -1L16 1H6Z', ink);
+      path('M-5 -62Q-13 -56 -14 -43L-26 -25Q-14 -19 11 -25L7 -44L9 -35L13 -36L9 -53L6 -62Z', ink);
+      disc(1, -69, 7.5, ink);
+      path('M-6 -70Q-4 -80 5 -76L9 -71L14 -69L6 -68L-9 -67Z', ink);
+      path('M7 -64L6 -59Q-4 -57 -9 -60Q-21 -68 -34 -63C-54 -55 -69 -67 -86 -61Q-69 -71 -48 -68C-27 -66 -29 -77 -10 -66Q-5 -63 7 -64Z', red);
+      ctx.restore();
+      ridge(t => 850 - 113 * t + 50 * Math.sin(t * 5.4 + .7), ink, .95, 28);
+
+      // Paper grain is baked into this single frame, not animated.
+      const frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const pixels = frame.data;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const grain = (rand() - .5) * (pixels[i + 1] > 230 ? 15 : 38);
+        pixels[i] += grain; pixels[i + 1] += grain; pixels[i + 2] += grain;
+      }
+      ctx.putImageData(frame, 0, 0);
+    }
+    new ResizeObserver(paint).observe(canvas);
+  </script>
+</body>
+</html>

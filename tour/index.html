@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f8f7fb">
+<meta name="color-scheme" content="light">
+<meta name="description" content="东风的灰尘 · 导览。沿着一道几何轨道，进入明代致远的私人空间。">
+<title>导览 · 东风的灰尘</title>
+<link rel="preload" as="image" href="assets/character.png">
+<link rel="stylesheet" href="css/tour.css">
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+<div class="scene" id="scene">
+  <div class="world" id="world">
+    <canvas class="orbit-plane" id="intro-canvas" aria-hidden="true"></canvas>
+    <svg class="backdrop-title" id="backdrop-title" aria-hidden="true" lang="en">
+      <defs>
+        <path id="title-line"/>
+        <mask id="title-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+          <rect width="100%" height="100%" fill="#fff"/>
+          <image id="title-cut-img" href="assets/title-mask.png" preserveAspectRatio="none"/>
+          <rect id="title-cut-lead" fill="#000"/>
+        </mask>
+      </defs>
+      <text mask="url(#title-cut)" text-anchor="middle"><textPath href="#title-line" startOffset="50%">Straight into the light</textPath></text>
+    </svg>
+    <div class="actor-plane" id="actor-plane">
+      <figure class="actor" id="actor" aria-label="银发少女与紫色玩偶猫">
+        <img class="actor__img" src="assets/character.png" alt="银发少女抱着紫色玩偶猫，戴着缀有蓝色玫瑰的黑色礼帽" draggable="false">
+      </figure>
+    </div>
+  </div>
+
+  <div class="sequence" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+  <main class="index" id="index">
+    <nav class="nav" id="nav" aria-label="导览索引">
+      <a class="nav__link" href="../secondary.html#about"><span class="nav__zh">关于</span></a>
+      <a class="nav__link" href="../secondary.html#gallery"><span class="nav__zh">截图</span></a>
+      <a class="nav__link" href="../secondary.html#contact"><span class="nav__zh">联系</span></a>
+      <a class="nav__link" href="https://www.bilibili.com/video/BV1fy4y1L7Rq/" target="_blank" rel="noopener"><span class="nav__zh">分支</span></a>
+    </nav>
+  </main>
+
+  <footer class="hud">
+    <button class="replay" id="replay" type="button" aria-label="重播开场" title="重播开场"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3v5h5M3 8a7 7 0 1 1 1 6"/></svg></button>
+  </footer>
+</div>
+<button class="skip" id="skip" type="button">跳过开场</button>
+<noscript><p class="fallback">请开启 JavaScript 查看导览；直接进入 <a href="../secondary.html">东风的灰尘</a>。</p></noscript>
+
+<script src="js/config.js" defer></script>
+<script src="js/core.js" defer></script>
+<script src="js/intro.js" defer></script>
+<script src="js/main.js" defer></script>
+</body>
+</html>

@@ -1,270 +1,188 @@
-/* tour/js/intro.js — 开场动画（平面构成四幕：点 → 线 → 面 → 环）
-   · 同一组 10 个元素贯穿四幕：每幕只是它们的另一种排布，所以前一幕的元素会“长成”后一幕的元素
-   · 换幕是一条扫掠线：线扫过哪里，哪里的元素才开始变形；扫掠带里新旧形态同时存在 —— 前后元素融合
-   · 每个元素的形变曲线 = easeSemi（匀速与缓入缓出各半）—— 半线性切换
-   · 底色走 OKLab 弧长均分的色板：每次换幕的感知色差相等 —— 色系转换匀称，末色就是舞台底色
-   · 环成之后画布撤掉底色、环向外扩散淡出，舞台上的角色（先描边、后本体）从环里出现
-   · 时间轴与色板在 config.js */
+/* 点、线、面、环。开场和导览共用同一张画布，最后一帧留作立绘底图。 */
 (function (global) {
   'use strict';
-
-  const C = global.TourCore;
-  const { clamp, lerp, inv, smoothstep, easeSemi, easeOutCubic, makePalette, roundRectPath, rgbCss, hexToRgb, mixRgb, TAU } = C;
-
-  /* 时间轴与色板都取自 config.js */
+  const { clamp, lerp, inv, smoothstep, makePalette, roundRectPath, rgbCss, hexToRgb, mixRgb, TAU } = global.TourCore;
   const CFG = global.TOUR_CONFIG;
   const I = CFG.intro;
+  const { times: TIMES, trans: TRANS, end: END } = I;
   const PALETTE_HEX = I.bg.map(k => CFG.palette[k]);
-  const INK = hexToRgb(CFG.palette.ink);
-  const PAPER = hexToRgb(CFG.palette.paper);
-  const TIMES = I.times;
-  const TRANS = I.trans;
-  const BAND = I.band;
-  const END = I.end;
-  const SWEEPS = I.sweeps;
-  const FG = I.fg;
-  const LAST = TIMES.length - 1;
-
   const palette = makePalette(PALETTE_HEX);
-  const FIELDS = ['x', 'y', 'ox', 'oy', 'w', 'h', 'r', 'rot', 'a', 'd', 'lw', 'span'];
+  const PAPER = hexToRgb(CFG.palette.paper), MOON = hexToRgb(CFG.palette.moon);
+  const PLANE = palette(2 / 3);
+  const DAY = hexToRgb(CFG.palette.day), SLATE = hexToRgb(CFG.palette.slate);
+  const LILAC = hexToRgb(CFG.palette.lilac), VIOLET = hexToRgb(CFG.palette.violet);
+  const DEG = Math.PI / 180;
+  const START = (I.gap.at + I.gap.width / 2) * DEG;
+  const SPAN = TAU - I.gap.width * DEG;
+  const TILT = -24 * DEG;
 
-  /* 元素：x,y 为屏幕比例；ox,oy,w,h,r,d,lw 以短边 S 为单位（不随屏幕比例变形） */
-  function R(x, y, w, h, r, rot, a, ox, oy) {
-    return { kind: 'rect', x, y, ox: ox || 0, oy: oy || 0, w, h, r: r || 0, rot: rot || 0,
-      a: a === undefined ? 1 : a, d: 0, lw: 0, span: 0 };
+  /* x、y 为视口比例，尺寸与偏移按短边归一化。 */
+  function R(x, y, w, h, r = 0, rot = 0, a = 1, ox = 0, oy = 0) {
+    return { x, y, w, h, r, rot, a, ox, oy };
   }
-  function Arc(x, y, d, lw, rot, span, a) {
-    return { kind: 'arc', x, y, ox: 0, oy: 0, w: 0, h: 0, r: 0, rot, a, d, lw, span };
-  }
-  const Dot = (x, y, s, a, ox, oy) => R(x, y, s, s, s / 2, 0, a, ox, oy);
+  const Dot = (x, y, d, a, ox, oy) => R(x, y, d, d, d / 2, 0, a, ox, oy);
   const None = () => R(0.5, 0.5, 0.001, 0.001, 0, 0, 0);
+  // 弧沿用相同的插值通道：w 为直径，h 为线宽，r 为弧长角。
+  const Arc = (x, y, d, lw, rot, span, a) => R(x, y, d, lw, span, rot - Math.PI / 2, a);
 
-  /* 环：弧在右上留一个缺口；环成之后缺口向两侧拉开，人物从缺口方向显形 */
-  const RING = I.ring;
-  const GAP_AT = I.gap.at * Math.PI / 180;
-  const GAP_HALF = I.gap.width * Math.PI / 360;
-  const ARC_SPAN = TAU - GAP_HALF * 2;
-  const ARC_ROT = GAP_AT + GAP_HALF + Math.PI / 2;   /* 弧从缺口的一侧起笔，绕到另一侧 */
-  const RING_SCALE = 0.92;                            /* 收尾时扩至 1，正好对齐第二屏外圈 */
-
-  /* 环上的点：沿弧均匀落位，避开缺口 */
-  const ring = (k, rad, size, a) => {
-    const ang = GAP_AT + GAP_HALF + (k + 0.5) / 8 * ARC_SPAN;
-    return Dot(RING.x, RING.y, size, a, Math.cos(ang) * rad, Math.sin(ang) * rad);
-  };
-
-  /* 10 个槽位：0 基准线 · 1–3 竖条/色块 · 4 主点 · 5–8 小点 · 9 弧 */
-  function scenes() {
+  function scenes(x, y, rad) {
+    const satellite = (deg, size, a = 1, scale = 1) => Dot(x, y, size * rad, a,
+      Math.cos(deg * DEG) * rad * scale, Math.sin(deg * DEG) * rad * scale);
     return [
-      /* S0 点 */
-      [None(), None(), None(), None(),
-        Dot(0.5, 0.5, 0.022, 1),
-        None(), None(), None(), None(),
+      [None(), None(), None(), None(), Dot(0.5, 0.5, 0.022), None(), None(), None(), None(),
         Arc(0.5, 0.5, 0.06, 0.0014, 0, TAU, 0.5)],
-
-      /* S1 线 */
-      [R(0.5, 0.58, 1.2, 0.0018, 0, 0, 1),
-        R(0.26, 0.50, 0.012, 0.17, 0.006, 0, 1),
-        R(0.41, 0.44, 0.012, 0.30, 0.006, 0, 1),
-        R(0.57, 0.53, 0.012, 0.11, 0.006, 0, 1),
-        Dot(0.72, 0.30, 0.034, 1),
+      [R(0.5, 0.58, 1.2, 0.0018),
+        R(0.26, 0.50, 0.012, 0.17, 0.006),
+        R(0.41, 0.44, 0.012, 0.30, 0.006),
+        R(0.57, 0.53, 0.012, 0.11, 0.006),
+        Dot(x, y, 0.034), /* 小球从第二幕起就落在星球（环心）的位置，原地长大成星球 */
         Dot(0.20, 0.66, 0.012, 0.8), Dot(0.31, 0.72, 0.008, 0.6),
         Dot(0.78, 0.66, 0.018, 0.9), Dot(0.87, 0.72, 0.010, 0.55),
         Arc(0.5, 0.5, 0.9, 0.0012, 0, TAU, 0)],
-
-      /* S2 面 */
-      [R(0.5, 0.54, 0.9, 0.0022, 0, Math.PI / 2 - 0.16, 1),
-        R(0.20, 0.32, 0.26, 0.38, 0.02, -0.16, 1),
+      [R(0.5, 0.54, 0.9, 0.0022, 0, Math.PI / 2 - 0.16),
+        R(0.80, 0.34, 0.26, 0.38, 0.02, -0.16), /* 大面块移到右侧，给左端原地成形的小球/星球让位 */
         R(0.53, 0.22, 0.19, 0.25, 0.016, -0.16, 0.92),
         R(0.34, 0.60, 0.09, 0.09, 0.01, 0, 0.85),
-        Dot(0.66, 0.50, 0.15, 1),
-        Dot(0.48, 0.70, 0.014, 0.9), Dot(0.38, 0.75, 0.010, 0.7),
+        Dot(x, y, 0.15),
+        Dot(0.40, 0.71, 0.014, 0.9), Dot(0.38, 0.78, 0.010, 0.7),
         Dot(0.74, 0.76, 0.016, 0.85), Dot(0.84, 0.64, 0.009, 0.6),
         Arc(0.44, 0.5, 0.74, 0.002, 0.3, Math.PI, 0.75)],
-
-      /* S3 环：先收至最终轨道的 92%，交接时扩张并对齐第二屏外圈 */
-      [None(),
-        ring(0, RING.d * RING_SCALE / 2, 0.014, 0.85), ring(1, RING.d * RING_SCALE / 2, 0.009, 0.7),
-        ring(2, RING.d * RING_SCALE / 2, 0.018, 0.9), ring(3, RING.d * RING_SCALE / 2, 0.012, 0.75),
-        ring(4, RING.d * RING_SCALE / 2, 0.008, 0.6), ring(5, RING.d * RING_SCALE / 2, 0.011, 0.7),
-        ring(6, RING.d * RING_SCALE / 2, 0.007, 0.5), ring(7, RING.d * RING_SCALE / 2, 0.010, 0.6),
-        Arc(RING.x, RING.y, RING.d * RING_SCALE, 0.0024, ARC_ROT, ARC_SPAN, 0.95)]
+      [R(x, y, rad * 2.48, 0.0009, 0, Math.PI + TILT, 0.42),
+        satellite(212, 0.092), satellite(275, 0.029, 0.8), satellite(156, 0.045),
+        Dot(x, y, rad * 1.55),
+        satellite(91, 0.023, 0.8), satellite(131, 0.017, 0.7, 1.12),
+        satellite(42, 0.055), satellite(14, 0.02, 0.9, 1.13),
+        Arc(x, y, rad * 2, 0.0011, START + Math.PI / 2, SPAN, 0.58)]
     ];
   }
 
   function make(canvas) {
     const ctx = canvas.getContext('2d');
-    const view = { W: 1, H: 1, S: 1, dpr: 1 };
-    const data = scenes();
-    const items = data[0].map(it => Object.assign({}, it));
+    let W, H, S, dpr, data, X, Y, radius;
 
-    function resize() {
-      const dpr = Math.min(global.devicePixelRatio || 1, 2);
-      view.W = canvas.clientWidth || global.innerWidth;
-      view.H = canvas.clientHeight || global.innerHeight;
-      view.S = Math.min(view.W, view.H);
-      view.dpr = dpr;
-      canvas.width = Math.max(2, Math.round(view.W * dpr));
-      canvas.height = Math.max(2, Math.round(view.H * dpr));
-      const refreshed = scenes();   /* 视口变化时同步最新轨道圆心与直径 */
-      for (let i = 0; i < data.length; i++) data[i] = refreshed[i];
+    function resize(cx, cy, r) {
+      W = canvas.clientWidth; H = canvas.clientHeight; S = Math.min(W, H) || 1;
+      dpr = Math.min(global.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.round(W * dpr));
+      canvas.height = Math.max(1, Math.round(H * dpr));
+      X = cx; Y = cy; radius = r;
+      data = scenes(X / W, Y / H, radius / S);
     }
 
-    /* 当前时间 → 第几次换幕、扫掠进度 */
     function phase(t) {
-      for (let i = 0; i < LAST; i++) {
-        const a = TIMES[i + 1] - TRANS, b = TIMES[i + 1];
-        if (t < a) return { i, s: 0 };
-        if (t < b) return { i, s: (t - a) / TRANS };
+      for (let i = 0; i < TRANS.length; i++) {
+        if (t < TIMES[i + 1]) return { i, s: inv(TIMES[i + 1] - TRANS[i], TIMES[i + 1], t) };
       }
-      return { i: LAST, s: 0 };
+      return { i: 2, s: 1 };
     }
 
-    function anchorOf(it) {
-      return [it.x + it.ox * view.S / view.W, it.y + it.oy * view.S / view.H];
+    function interpolate(i, s) {
+      const a = I.sweeps[i];
+      return data[i].map((from, k) => {
+        const to = data[i + 1][k];
+        if (s === 0 || s === 1) return s ? to : from;
+        // 前两幕沿扫线错开起点，最后一幕先转动轴线、再让圆面沿弧落位。
+        const d = clamp(0.5 + (from.x - 0.5) * Math.cos(a) + (from.y - 0.5) * Math.sin(a), 0, 1);
+        const delay = i === 2 ? [0, .04, .1, .06, .12, .14, .12, .16, .18, 0][k] : d * .32;
+        const e = smoothstep(inv(delay, i === 2 ? 1 : delay + .68, s));
+        const out = {};
+        for (const key in from) out[key] = lerp(from[key], to[key], e);
+        // 只在变形中段微微舒展，维持点→线→面→环的阅读顺序。
+        const breathe = 1 + Math.sin(Math.PI * e) * (i === 2 ? .024 : .038);
+        out.w *= breathe; out.h *= breathe;
+        return out;
+      });
     }
 
-    function build(t) {
-      const p = phase(t);
-      const A = data[p.i], B = data[Math.min(LAST, p.i + 1)];
-      const ang = SWEEPS[Math.min(SWEEPS.length - 1, p.i)];
-      const c = Math.cos(ang), s = Math.sin(ang);
-      const q = lerp(-BAND, 1 + BAND, p.s);
-
-      for (let k = 0; k < items.length; k++) {
-        const out = items[k];
-        if (p.s <= 0) { for (const f of FIELDS) out[f] = A[k][f]; continue; }
-        const pa = anchorOf(A[k]), pb = anchorOf(B[k]);
-        const mx = (pa[0] + pb[0]) / 2 - 0.5, my = (pa[1] + pb[1]) / 2 - 0.5;
-        const d = clamp((mx * c + my * s) / 1.2 + 0.5, 0, 1) * 0.92 + (k % 3) * 0.03;
-        const local = clamp((q - d) / (2 * BAND) + 0.5, 0, 1);
-        const e = easeSemi(local, I.ease);
-        for (const f of FIELDS) out[f] = lerp(A[k][f], B[k][f], e);
-        /* 交汇时轻微鼓起：新旧两态在这一刻“粘”在一起 */
-        const bulge = 1 + Math.sin(Math.PI * e) * 0.06;
-        out.w *= bulge; out.h *= bulge; out.d *= 1 + Math.sin(Math.PI * e) * 0.03;
+    function star(x, y, r) {
+      ctx.save(); ctx.translate(x, y); ctx.beginPath(); ctx.moveTo(0, -r);
+      for (let i = 0; i < 4; i++) {
+        ctx.bezierCurveTo(.09 * r, -.24 * r, .24 * r, -.09 * r, r, 0);
+        ctx.rotate(Math.PI / 2);
       }
-      return { p, ang, q };
+      ctx.fill(); ctx.restore();
     }
 
-    function arcPoints(it, W, H, S, n) {
-      const cx = it.x * W + it.ox * S, cy = it.y * H + it.oy * S;
-      const rad = it.d * S / 2;
-      const a0 = it.rot - Math.PI / 2;
-      const pts = [];
-      for (let i = 0; i <= n; i++) {
-        const u = i / n;
-        pts.push(cx + Math.cos(a0 + u * it.span) * rad, cy + Math.sin(a0 + u * it.span) * rad);
-      }
-      return pts;
+    function planet(x, y, r, progress) {
+      // 斜切的平行线随圆面移动，始终限制在圆内，避免缩放中的纹理闪烁。
+      ctx.save(); ctx.translate(x, y); ctx.rotate(TILT);
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.clip();
+      ctx.fillStyle = rgbCss(mixRgb(PAPER, MOON, smoothstep(progress)));
+      ctx.fillRect(-r, -r, 2 * r, 2 * r);
+      const spacing = Math.max(4, radius * .024);
+      const cut = r * lerp(1, .39, smoothstep(inv(.42, 1, progress)));
+      // 斜切条纹取当前背景色：像在星球上镂空，露出与背景完全一致的底色。
+      ctx.fillStyle = rgbCss(mixRgb(PLANE, DAY, smoothstep(progress)));
+      for (let h = r; h > cut; h -= spacing) ctx.fillRect(-r, h, 2 * r, spacing * .67);
+      ctx.restore();
     }
 
-    function drawItem(it, col, W, H, S) {
-      if (it.a <= 0.004) return;
-      ctx.globalAlpha = clamp(it.a, 0, 1);
-      if (it.kind === 'rect') {
-        const w = Math.max(1, it.w * S), h = Math.max(1, it.h * S);
-        ctx.save();
-        ctx.translate(it.x * W + it.ox * S, it.y * H + it.oy * S);
-        if (it.rot) ctx.rotate(it.rot);
-        ctx.fillStyle = col;
-        roundRectPath(ctx, -w / 2, -h / 2, w, h, it.r * S);
-        ctx.fill();
-        ctx.restore();
-        return;
-      }
-      if (it.d * S < 1.2) return;
-      const pts = arcPoints(it, W, H, S, 96);
-      ctx.strokeStyle = col;
-      ctx.lineWidth = Math.max(1, it.lw * S);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(pts[0], pts[1]);
-      for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
-      ctx.stroke();
+    function constellation(p) {
+      if (!p) return;
+      const e = smoothstep(inv(.54, 1, p));
+      const k = smoothstep(inv(.38, .64, p));
+      const ink = rgbCss(mixRgb(PAPER, SLATE, k));
+      const accent = rgbCss(mixRgb(LILAC, VIOLET, k));
+      ctx.save(); ctx.translate(X, Y);
+      ctx.globalAlpha = e * .76;
+      ctx.strokeStyle = ink; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(0, 0, radius * 1.21, radius * .285, TILT, 0, TAU * e); ctx.stroke();
+      ctx.globalAlpha = e; ctx.fillStyle = ink;
+      star(radius * Math.cos(I.gap.at * DEG), radius * Math.sin(I.gap.at * DEG), radius * .14 * e);
+      star(radius * .84, -radius * .81, radius * .042 * e);
+      ctx.fillStyle = accent;
+      star(-radius * .82, radius * .7, radius * .085 * e);
+      ctx.restore();
     }
 
     function draw(t) {
-      const { W, H, S, dpr } = view;
+      const { i, s } = phase(t);
+      const items = interpolate(i, s);
+      const p = i === 2 ? s : 0;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const st = build(t);
-      const sf = st.p.i + st.p.s;
-      const i1 = Math.min(FG.length - 1, st.p.i + 1);
-      const ex = inv(TIMES[LAST], END, t);   /* 环成之后：浅灰渐隐、主弧扩至第二屏轨道 */
-      const k = easeOutCubic(ex);
+      ctx.globalAlpha = 1;
+      // 第三幕（面→环）背景提亮为白昼；前景色同步从纸白过渡到深墨，终页在浅底上保持清晰。
+      const day = i === 2 ? smoothstep(inv(.38, .64, p)) : 0;
+      ctx.fillStyle = rgbCss(i === 2 ? mixRgb(PLANE, DAY, smoothstep(p)) : palette((i + smoothstep(s)) / 3));
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = ctx.fillStyle = rgbCss(day ? mixRgb(PAPER, SLATE, day) : PAPER);
+      const sf = i + s;
+      ctx.globalAlpha = .045 * (1 - Math.abs(sf - 1) / 2.2) * (1 - p);
+      ctx.lineWidth = .6;
+      const step = S / 12;
+      ctx.beginPath();
+      for (let x = (W / 2) % step; x < W; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+      for (let y = (H / 2) % step; y < H; y += step) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+      ctx.stroke();
 
-      if (ex <= 0) {
-        /* 底色：OKLab 弧长均分 */
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = rgbCss(palette(sf / LAST));
-        ctx.fillRect(0, 0, W, H);
-      } else {
-        ctx.clearRect(0, 0, W, H);
-        /* 浅灰不是瞬间切走，而是在主弧对齐轨道时逐渐露出暗色舞台 */
-        ctx.globalAlpha = 1 - smoothstep(ex);
-        ctx.fillStyle = rgbCss(palette(1));
-        ctx.fillRect(0, 0, W, H);
-
-        const scale = lerp(1, 1 / RING_SCALE, k);
-        const arc = items[9];
-        arc.d *= scale;
-        arc.a *= 1 - k;
-        for (let i = 0; i < 9; i++) {
-          const it = items[i];
-          it.a *= 1 - k;
-          it.ox *= scale;
-          it.oy *= scale;
-        }
-      }
-
-      /* 墨线在浅灰上成形；随着暗色显露转为纸白，与第二屏轨道一致 */
-      const fg0 = lerp(FG[st.p.i], FG[i1], easeSemi(st.p.s, I.ease));
-      const fg = lerp(fg0, 1, k);
-      const col = rgbCss(mixRgb(INK, PAPER, fg));
-
-      /* 构成网格：极淡，前两幕最明显 */
-      const gridA = 0.045 * clamp(1 - Math.abs(sf - 1) / 2.2, 0, 1) * (1 - ex);
-      if (gridA > 0.002) {
-        ctx.globalAlpha = gridA;
-        ctx.strokeStyle = col;
-        ctx.lineWidth = 0.6;
-        const step = S / 12;
-        ctx.beginPath();
-        for (let x = (W / 2) % step; x < W; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
-        for (let y = (H / 2) % step; y < H; y += step) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
-        ctx.stroke();
-      }
-
-      /* S0 开头：点从无到有 */
-      const intro = clamp(t / 0.3, 0, 1);
-      drawItem(items[9], col, W, H, S);
+      // 环、星球与画面其余部分都直接画在终页落点上，不再整体位移/推近。
+      ctx.save();
+      const arc = items[9];
+      ctx.globalAlpha = arc.a; ctx.lineWidth = Math.max(1, arc.h * S);
+      ctx.beginPath(); ctx.arc(arc.x * W, arc.y * H, arc.w * S / 2, arc.rot, arc.rot + arc.r); ctx.stroke();
       for (let k = 0; k < 9; k++) {
-        if (t < 0.3) { const a = items[k].a; items[k].a *= intro; drawItem(items[k], col, W, H, S); items[k].a = a; }
-        else drawItem(items[k], col, W, H, S);
+        const it = items[k];
+        if (!it.a) continue;
+        ctx.globalAlpha = it.a * smoothstep(t / .3);
+        const x = it.x * W + it.ox * S, y = it.y * H + it.oy * S;
+        const w = Math.max(1, it.w * S), h = Math.max(1, it.h * S);
+        if (p && k === 4) { planet(x, y, w / 2, p); continue; }
+        ctx.save(); ctx.translate(x, y); ctx.rotate(it.rot);
+        roundRectPath(ctx, -w / 2, -h / 2, w, h, it.r * S);
+        ctx.fill(); ctx.restore();
       }
-
-      /* 扫掠线：垂直于扫掠方向，位置与元素变形的前沿一致 */
-      if (st.p.s > 0) {
-        const c = Math.cos(st.ang), s = Math.sin(st.ang);
-        const along = (st.q - 0.5) * 1.2;
-        const px = (0.5 + along * c) * W, py = (0.5 + along * s) * H;
-        const len = Math.hypot(W, H);
-        ctx.globalAlpha = 0.28 * Math.sin(Math.PI * st.p.s);
-        ctx.strokeStyle = col;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(px + s * len, py - c * len);
-        ctx.lineTo(px - s * len, py + c * len);
-        ctx.stroke();
+      constellation(p);
+      ctx.restore();
+      if (i < 2 && s > 0) {
+        const c = Math.cos(I.sweeps[i]), sn = Math.sin(I.sweeps[i]);
+        const along = (s - .5) * 1.5, len = Math.hypot(W, H);
+        const x = (.5 + along * c) * W, y = (.5 + along * sn) * H;
+        ctx.globalAlpha = .21 * Math.sin(Math.PI * s); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x + sn * len, y - c * len); ctx.lineTo(x - sn * len, y + c * len); ctx.stroke();
       }
       ctx.globalAlpha = 1;
-      return t >= END;
     }
-
-    resize();
     return { resize, draw, END };
   }
-
   global.TourIntro = { make, END, TIMES, TRANS, palette, PALETTE_HEX };
 })(window);
